@@ -1,0 +1,1665 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<base target="_top">
+<style>
+  :root {
+    --grund: #eef2f0; --flaeche: #fff; --text: #1c2b2a; --leise: #526561; --linie: #d5dedb;
+    --see: #1f5f5b; --gebucht: #86c3a4; --interesse: #f3cd73; --gast: #e58b52; --fremd: #c3ccca; --rot: #9b2c1f;
+    /* Diagramm: geprüfte Farbstufen 1 und 2 */
+    --einnahmen: #257de0; --ausgaben: #f47230; --gitter: #e7e7e7; --achse: #c2c2c2;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, "Segoe UI", Roboto, sans-serif; background: var(--grund); color: var(--text); }
+  /* Hintergrundbild: fest stehend (auch auf dem iPhone), mit leichtem hellem Schleier.
+     Den Platzhalter ersetzt doGet durch den Inhalt der Datei "Hintergrund". */
+  body::before { content: ""; position: fixed; inset: 0; z-index: -1;
+    background: linear-gradient(rgba(238, 242, 240, .25), rgba(238, 242, 240, .45)), url("__HINTERGRUND__") center 40% / cover no-repeat, var(--grund); }
+  .karte, .kopf { background: rgba(255, 255, 255, .92); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); box-shadow: 0 2px 12px rgba(20, 35, 33, .12); }
+  h1 { font-size: 1.5rem; margin: 0; line-height: 1.2; }
+  h2 { font-size: 1.1rem; margin: 0 0 14px; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; }
+  :focus-visible { outline: 3px solid #d08a00; outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
+  .kopf { display: flex; align-items: center; gap: 16px; width: calc(100% - 40px); max-width: 1140px; margin: 20px auto; padding: 12px 20px; border: 1px solid var(--linie); border-radius: 12px; }
+  .kopf h1 { margin-right: auto; }
+  .reiter { display: flex; gap: 4px; background: #dfe7e4; border-radius: 10px; padding: 4px; }
+  .reiter button { border: 0; background: transparent; border-radius: 7px; padding: 6px 14px; min-height: 38px; font-weight: 600; color: var(--leise); }
+  .reiter button[aria-pressed="true"] { background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .app { max-width: 1180px; margin: 0 auto; padding: 0 20px 40px; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+  .karte { border: 1px solid var(--linie); border-radius: 12px; padding: 20px; min-width: 0; }
+  .listen { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+
+  .knopf { min-height: 44px; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--see); background: #fff; color: var(--see); font-weight: 600; }
+  .knopf:hover:not(:disabled) { background: #e8f0ee; }
+  .knopf.haupt { background: var(--see); color: #fff; }
+  .knopf.haupt:hover:not(:disabled) { background: #174a47; }
+  .knopf.gefahr { border-color: var(--rot); color: var(--rot); }
+  .knopf.gefahr:hover:not(:disabled) { background: #f9e6e2; }
+  .knopf:disabled { opacity: .55; }
+  .knopf.schlicht { border-color: transparent; background: transparent; }
+  .knopf.klein { min-height: 36px; padding: 4px 12px; font-size: .9rem; }
+
+  #anmeldung { max-width: 380px; margin: 12vh auto 0; padding: 0 20px; }
+  #anmeldung p { color: var(--leise); margin: 4px 0 18px; }
+  label { display: block; font-weight: 600; margin: 0 0 5px; }
+  input, select { width: 100%; min-height: 46px; padding: 8px 12px; border: 1px solid #8fa19c; border-radius: 8px; background: #fff; margin-bottom: 14px; }
+  .breit { width: 100%; }
+
+  .nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+  .nav .knopf { min-width: 44px; padding: 8px 12px; }
+  .monate { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+  .monat h2 { text-align: center; }
+  .raster { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 3px; }
+  .wtag { text-align: center; font-size: .8rem; color: var(--leise); padding-bottom: 4px; }
+  .tag { border: 0; background: transparent; min-height: 46px; padding: 0; text-align: center; font-variant-numeric: tabular-nums; border-radius: 0; }
+  .tag:hover:not(:disabled) { box-shadow: inset 0 0 0 2px var(--see); }
+  .tag:disabled { color: #6d7d79; }
+  .tag.heute { font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+  .tag.wahl { background: #cfe1dd !important; }
+  .tag.rand { background: var(--see) !important; color: #fff; }
+  .legende { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 18px 0 0; padding: 0; list-style: none; font-size: .9rem; color: var(--leise); }
+  .legende i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; margin-right: 7px; vertical-align: -2px; }
+
+  .hinweis { font-size: .9rem; color: var(--leise); margin: 0 0 14px; }
+  .meldung { padding: 10px 14px; border-radius: 8px; background: #dcebe5; margin: 12px 0 0; }
+  .meldung.warnung { background: #fbeecb; }
+  .meldung.fehler { background: #f9e6e2; color: #7d2116; }
+
+  .termin { padding: 14px 0; border-top: 1px solid var(--linie); }
+  .termin:first-of-type { border-top: 0; padding-top: 0; }
+  .termin.betont { background: #f3f7f5; box-shadow: 0 0 0 8px #f3f7f5; }
+  .termin strong { overflow-wrap: anywhere; }
+  .termin .zeit, .termin .preis { color: var(--leise); }
+  .stand { list-style: none; padding: 0; margin: 8px 0 0; font-size: .95rem; }
+  .stand li { overflow-wrap: anywhere; }
+  .stand .nein { color: var(--rot); font-weight: 600; }
+  .aktionen { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .leer { color: var(--leise); margin: 0; }
+
+  dialog { border: 0; border-radius: 12px; padding: 24px; max-width: 400px; width: calc(100% - 40px); color: inherit; }
+  dialog::backdrop { background: rgba(20, 35, 33, .5); }
+  dialog p { margin: 0 0 20px; }
+  dialog .aktionen { justify-content: flex-end; }
+
+  /* ---------- Finanzen ---------- */
+  .fin { max-width: 1180px; margin: 0 auto; padding: 0 20px 40px; display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr) 320px; align-items: start; }
+  .fin > .ganz { grid-column: 1 / -1; }
+  .jahrwahl { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .jahrwahl label { margin: 0; }
+  .jahrwahl select { width: auto; min-width: 110px; margin: 0; }
+  .kennzahlen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+  .kennzahl .name { color: var(--leise); font-size: .95rem; display: flex; align-items: center; gap: 8px; }
+  .kennzahl .name i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+  .kennzahl .wert { font-size: 1.75rem; font-weight: 600; line-height: 1.25; margin-top: 4px; overflow-wrap: anywhere; }
+  .kennzahl .zusatz { color: var(--leise); font-size: .9rem; }
+  .diagramm { position: relative; }
+  .diagramm svg { display: block; width: 100%; height: 260px; overflow: visible; }
+  .diagramm text { font-size: 12px; fill: var(--leise); font-variant-numeric: tabular-nums; }
+  .diagramm .treffer { fill: transparent; cursor: default; }
+  .diagramm .treffer:hover, .diagramm .treffer:focus { fill: rgba(31, 95, 91, .06); outline: none; }
+  .tipp { position: absolute; pointer-events: none; background: #1c2b2a; color: #fff; border-radius: 8px; padding: 8px 12px; font-size: .9rem; line-height: 1.45; white-space: nowrap; z-index: 2; }
+  .tipp i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+  .tabelle { width: 100%; border-collapse: collapse; font-size: .95rem; margin-top: 10px; }
+  .tabelle th, .tabelle td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--linie); font-variant-numeric: tabular-nums; }
+  .tabelle th:first-child, .tabelle td:first-child { text-align: left; }
+  details summary { cursor: pointer; color: var(--see); font-weight: 600; margin-top: 12px; }
+  .kat { display: grid; grid-template-columns: minmax(90px, 34%) minmax(0, 1fr); gap: 10px 12px; align-items: center; }
+  .kat .balkenzeile { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .kat .balken { height: 14px; background: var(--ausgaben); border-radius: 0 4px 4px 0; flex: none; }
+  .kat .betrag { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: .95rem; }
+  .kat .katname { overflow-wrap: anywhere; font-size: .95rem; }
+  .posten { list-style: none; margin: 0; padding: 0; }
+  .posten li { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto auto; gap: 4px 14px; align-items: center; padding: 10px 0; border-top: 1px solid var(--linie); }
+  .posten li:first-child { border-top: 0; }
+  .posten .datum { color: var(--leise); font-variant-numeric: tabular-nums; }
+  .posten .beschr { overflow-wrap: anywhere; }
+  .posten .beschr small { display: block; color: var(--leise); font-size: .85rem; }
+  .posten .summe { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; white-space: nowrap; }
+  .posten .marke { font-size: .8rem; color: var(--leise); border: 1px solid var(--linie); border-radius: 6px; padding: 2px 8px; white-space: nowrap; }
+
+  /* ---------- Export ---------- */
+  .export { grid-column: 1 / -1; }
+  .exportzeile { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 28px; }
+  .exportzeile select { width: auto; min-width: 140px; margin: 0; }
+  .exportzeile fieldset { border: 0; margin: 0; padding: 0; }
+  .exportzeile legend { font-weight: 600; padding: 0; margin-bottom: 5px; }
+  .kaestchen { display: flex; flex-wrap: wrap; gap: 4px 18px; min-height: 46px; align-items: center; }
+  .kaestchen label { display: flex; align-items: center; gap: 8px; font-weight: 400; margin: 0; cursor: pointer; }
+  .kaestchen input { width: 20px; height: 20px; min-height: 0; margin: 0; accent-color: var(--see); }
+  .exportzeile .aktionen { margin: 0; }
+  .jahrwahl .aktionen { margin: 0 0 0 auto; }
+  .meldung a { color: inherit; font-weight: 600; }
+
+  /* ---------- Gäste ---------- */
+  .einladen { grid-column: 1 / -1; }
+  .einladezeile { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto; gap: 0 16px; align-items: end; }
+  .einladezeile .knopf { margin-bottom: 14px; }
+  label small { font-weight: 400; color: var(--leise); }
+  .unterzeile { font-size: 1rem; margin: 18px 0 8px; }
+  .einladungen { list-style: none; margin: 0; padding: 0; }
+  .einladungen li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 8px 0; border-top: 1px solid var(--linie); }
+  .einladungen li:first-child { border-top: 0; }
+  .einladungen .wer { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .einladungen small { color: var(--leise); display: block; }
+  .gastmarke { display: inline-block; font-size: .8rem; font-weight: 600; background: var(--gast); color: #1c2b2a; border-radius: 6px; padding: 1px 8px; margin-left: 8px; vertical-align: 1px; }
+  .gastinfo { margin: 8px 0 0; font-size: .95rem; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 14px; }
+  .gastinfo dt { color: var(--leise); }
+  .gastinfo dd { margin: 0; overflow-wrap: anywhere; }
+  .gastinfo a { color: var(--see); }
+
+  @media (max-width: 1000px) {
+    .monate { grid-template-columns: 1fr; }
+    .monat + .monat { display: none; }
+  }
+  /* Zwei Felder nebeneinander (auf dem Handy), ein ausgeblendetes Feld macht Platz */
+  .paar > * { min-width: 0; }
+  /* Einklappbare Bereiche */
+  .klappe > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; }
+  .klappe > summary::-webkit-details-marker { display: none; }
+  .klappe > summary h2 { margin: 0; }
+  .klappe > summary::after { content: ""; width: 10px; height: 10px; border-right: 2px solid var(--see); border-bottom: 2px solid var(--see); transform: rotate(45deg); margin: -4px 6px 0 0; flex: none; transition: transform .15s; }
+  .klappe[open] > summary::after { transform: rotate(-135deg); margin-top: 4px; }
+  .klappe[open] > summary { margin-bottom: 14px; }
+
+  @media (max-width: 760px) {
+    /* Nichts darf seitlich herausragen */
+    html, body { overflow-x: hidden; }
+    input, select, textarea { max-width: 100%; min-width: 0; }
+    /* iPhone: Datumsfelder haben sonst eine feste Mindestbreite */
+    input[type="date"] { -webkit-appearance: none; appearance: none; display: block; text-align: left; background: #fff; }
+    input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+
+    .app, .listen, .fin { grid-template-columns: minmax(0, 1fr); }
+    /* Unten Freiraum: Googles Rahmen kann wegen der Hinweisleiste etwas über den Bildschirm reichen */
+    .app, .fin { padding: 0 10px 88px; gap: 10px; }
+    #anmeldung { padding-bottom: 64px; }
+    .listen { gap: 10px; }
+    .kopf { width: calc(100% - 20px); margin: 10px auto; padding: 8px 12px; flex-wrap: wrap; gap: 8px 12px; }
+    .kopf h1 { font-size: 1.2rem; }
+    #abmelden { min-height: 36px; padding: 4px 8px; font-size: .9rem; }
+    .reiter { order: 3; width: 100%; }
+    .reiter button { flex: 1; min-height: 36px; }
+    .karte { padding: 14px; }
+    h2 { font-size: 1.05rem; margin-bottom: 10px; }
+
+    /* Kalender */
+    .nav { margin-bottom: 4px; }
+    .nav .knopf { min-height: 40px; }
+    .monat h2 { font-size: 1rem; margin-bottom: 6px; }
+    .tag { min-height: 42px; }
+    .legende { margin-top: 10px; gap: 4px 14px; font-size: .8rem; }
+    .legende i { width: 12px; height: 12px; margin-right: 5px; }
+
+    /* Formulare */
+    label { margin-bottom: 3px; font-size: .95rem; }
+    input, select { min-height: 44px; margin-bottom: 10px; }
+    .hinweis { margin-bottom: 10px; }
+    .paar { display: flex; gap: 10px; }
+    .paar > * { flex: 1 1 0; }
+
+    /* Listen */
+    .termin { padding: 12px 0; }
+    .aktionen { gap: 6px; margin-top: 10px; }
+    .termin .aktionen .knopf { min-height: 38px; padding: 4px 12px; font-size: .92rem; }
+    .stand { margin-top: 6px; font-size: .92rem; }
+    .gastinfo { font-size: .9rem; gap: 0 10px; }
+    .klappe[open] > summary { margin-bottom: 10px; }
+
+    /* Finanzen */
+    .kennzahlen { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .kennzahl { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; padding: 10px 14px; }
+    .kennzahl .wert { font-size: 1.2rem; margin: 0; text-align: right; }
+    .kennzahl .zusatz { display: none; }
+    .jahrwahl { gap: 8px 12px; }
+    .jahrwahl .hinweis { font-size: .8rem; flex-basis: 100%; order: 5; }
+    .jahrwahl .aktionen { margin: 0; }
+    .jahrwahl .aktionen .knopf { min-height: 38px; padding: 4px 12px; font-size: .92rem; }
+    .posten li { grid-template-columns: minmax(0, 1fr) auto; }
+    .posten .datum { grid-column: 1 / -1; font-size: .85rem; }
+    .posten li > :nth-child(4) { grid-column: 2; justify-self: end; }
+    .posten li > .knopf { min-height: 34px; padding: 2px 12px; font-size: .88rem; }
+    .posten li { padding: 8px 0; }
+    .kat { grid-template-columns: minmax(0, 44%) minmax(0, 1fr); gap: 8px 10px; }
+    .kat .katname { overflow-wrap: break-word; font-size: .9rem; }
+    .einladezeile { grid-template-columns: minmax(0, 1fr); }
+    .einladezeile .knopf { margin-bottom: 0; }
+    .exportzeile { gap: 10px 20px; }
+    dialog { padding: 18px; }
+  }
+</style>
+</head>
+<body>
+
+<form id="anmeldung" hidden>
+  <div class="karte">
+    <h1>Buchungstool</h1>
+    <p>Bitte mit dem Passwort anmelden.</p>
+    <label for="passwort">Passwort</label>
+    <input id="passwort" type="password" autocomplete="current-password" required>
+    <button class="knopf haupt breit">Anmelden</button>
+    <div id="anmeldemeldung" role="alert"></div>
+  </div>
+</form>
+
+<div id="app" hidden>
+  <header class="kopf">
+    <h1 id="haus"></h1>
+    <nav class="reiter" id="reiter" aria-label="Bereich" hidden>
+      <button type="button" data-reiter="kalender" aria-pressed="true">Kalender</button>
+      <button type="button" data-reiter="finanzen" aria-pressed="false">Finanzen</button>
+    </nav>
+    <button class="knopf schlicht" id="abmelden" type="button">Abmelden</button>
+  </header>
+
+  <main class="app" id="kalenderansicht">
+    <section class="karte" aria-label="Kalender">
+      <div class="nav">
+        <button class="knopf" id="zurueck" type="button" aria-label="Vorheriger Monat">‹</button>
+        <button class="knopf schlicht" id="heute" type="button">Heute</button>
+        <button class="knopf" id="vor" type="button" aria-label="Nächster Monat">›</button>
+      </div>
+      <div class="monate" id="monate"></div>
+      <ul class="legende">
+        <li><i style="background:var(--gebucht)"></i>Gebucht</li>
+        <li><i style="background:var(--interesse)"></i>Interesse, reserviert</li>
+        <li><i style="background:var(--gast)"></i>Gastanfrage, vorgemerkt</li>
+        <li><i style="background:var(--fremd)"></i>Im Google Kalender belegt</li>
+      </ul>
+    </section>
+
+    <form class="karte" id="formular">
+      <h2>Termin eintragen</h2>
+      <p class="hinweis" id="hinweis"></p>
+      <div class="paar">
+        <div>
+          <label for="anreise">Anreise</label>
+          <input id="anreise" type="date" required>
+        </div>
+        <div>
+          <label for="abreise">Abreise</label>
+          <input id="abreise" type="date" required>
+        </div>
+      </div>
+      <label for="familie">Familienname</label>
+      <input id="familie" maxlength="80" autocomplete="off" required>
+      <div class="paar">
+        <div>
+          <label for="status">Status</label>
+          <select id="status" required>
+            <option value="">Bitte wählen</option>
+            <option>Gebucht</option>
+            <option>Interesse</option>
+          </select>
+        </div>
+        <div id="preisfeld" hidden>
+          <label for="preis">Preis (freiwillig)</label>
+          <input id="preis" inputmode="decimal" autocomplete="off" placeholder="z. B. 850,00">
+        </div>
+      </div>
+      <button class="knopf haupt breit" id="speichern">Eintragen</button>
+      <div id="meldungen" role="status"></div>
+    </form>
+
+    <div class="listen">
+      <section class="karte"><h2>Offene Anfragen</h2><div id="anfragen"></div></section>
+      <section class="karte"><h2>Feste Buchungen</h2><div id="buchungen"></div></section>
+      <section class="karte einladen" id="einladen" aria-labelledby="einladentitel" hidden>
+        <details class="klappe" open>
+        <summary><h2 id="einladentitel">Gast einladen</h2></summary>
+        <p class="hinweis">Der Gast bekommt per Mail einen persönlichen Link. Damit sieht er, wann das Haus frei ist (ohne Namen), und kann eine Buchungsanfrage schicken. Der Link gilt 90 Tage.</p>
+        <form class="einladezeile" id="einladeformular">
+          <div>
+            <label for="gname">Name <small>(freiwillig)</small></label>
+            <input id="gname" maxlength="80" autocomplete="off" placeholder="z. B. Familie Meier">
+          </div>
+          <div>
+            <label for="gmail">Mailadresse</label>
+            <input id="gmail" type="email" maxlength="200" autocomplete="off" required>
+          </div>
+          <button class="knopf haupt" id="gsenden">Kalender senden</button>
+        </form>
+        <div id="einlademeldungen" role="status"></div>
+        <h3 class="unterzeile">Gültige Einladungen</h3>
+        <ul class="einladungen" id="einladungen"></ul>
+        </details>
+      </section>
+      <section class="karte export" aria-labelledby="exporttitel">
+        <details class="klappe" open>
+        <summary><h2 id="exporttitel">Liste exportieren</h2></summary>
+        <div class="exportzeile">
+          <div>
+            <label for="ejahr">Jahr</label>
+            <select id="ejahr"></select>
+          </div>
+          <fieldset>
+            <legend>Status</legend>
+            <div class="kaestchen">
+              <label><input type="checkbox" name="estatus" value="Gebucht" checked>Gebucht</label>
+              <label><input type="checkbox" name="estatus" value="Interesse" checked>Interesse</label>
+              <label><input type="checkbox" name="estatus" value="Gastanfrage" checked>Gastanfrage</label>
+              <label><input type="checkbox" name="estatus" value="Storniert">Storniert</label>
+            </div>
+          </fieldset>
+          <div class="aktionen">
+            <button class="knopf" type="button" id="exExcel">Als Excel</button>
+            <button class="knopf" type="button" id="exPdf">Als PDF</button>
+          </div>
+        </div>
+        <div id="exportmeldungen" role="status"></div>
+        </details>
+      </section>
+    </div>
+  </main>
+
+  <main class="fin" id="finanzansicht" hidden>
+    <div class="karte ganz jahrwahl">
+      <label for="jahr">Jahr</label>
+      <select id="jahr"></select>
+      <span class="hinweis" style="margin:0">Einnahmen aus Buchungen zählen im Monat der Anreise, sobald der Termin gebucht ist.</span>
+      <div class="aktionen">
+        <button class="knopf" type="button" id="finExcel">Als Excel</button>
+        <button class="knopf" type="button" id="finPdf">Als PDF</button>
+      </div>
+      <div id="finexport" role="status" style="flex-basis:100%"></div>
+    </div>
+
+    <div class="kennzahlen ganz" id="kennzahlen"></div>
+
+    <section class="karte ganz">
+      <h2>Einnahmen und Ausgaben pro Monat</h2>
+      <ul class="legende" style="margin:0 0 8px">
+        <li><i style="background:var(--einnahmen)"></i>Einnahmen</li>
+        <li><i style="background:var(--ausgaben)"></i>Ausgaben</li>
+      </ul>
+      <div class="diagramm" id="diagramm"></div>
+      <details>
+        <summary>Als Tabelle anzeigen</summary>
+        <div style="overflow-x:auto"><table class="tabelle" id="monatstabelle"></table></div>
+      </details>
+    </section>
+
+    <section class="karte">
+      <h2>Ausgaben nach Kategorie</h2>
+      <div id="kategorien"></div>
+    </section>
+
+    <form class="karte" id="postenformular">
+      <h2>Posten erfassen</h2>
+      <label for="art">Art</label>
+      <select id="art">
+        <option>Ausgabe</option>
+        <option>Einnahme</option>
+      </select>
+      <label for="pdatum">Datum</label>
+      <input id="pdatum" type="date" required>
+      <label for="pbetrag">Betrag</label>
+      <input id="pbetrag" inputmode="decimal" autocomplete="off" placeholder="z. B. 120,50" required>
+      <div id="katfeld">
+        <label for="pkategorie">Kategorie</label>
+        <select id="pkategorie"></select>
+      </div>
+      <label for="ptext" id="ptextlabel">Beschreibung (freiwillig)</label>
+      <input id="ptext" maxlength="120" autocomplete="off">
+      <button class="knopf haupt breit" id="pspeichern">Speichern</button>
+      <div id="finmeldungen" role="status"></div>
+    </form>
+
+    <section class="karte ganz">
+      <h2 id="postentitel">Alle Posten</h2>
+      <div id="postenliste"></div>
+    </section>
+  </main>
+</div>
+
+<dialog id="dialog">
+  <form method="dialog" id="dialogform">
+    <p id="dialogtext"></p>
+    <div id="dialogfeld" hidden>
+      <label for="dialogeingabe" id="dialoglabel"></label>
+      <input id="dialogeingabe" inputmode="decimal" autocomplete="off">
+    </div>
+    <div class="aktionen">
+      <button class="knopf" id="dialognein" type="button">Abbrechen</button>
+      <button class="knopf haupt" id="dialogja" type="submit"></button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+  const el = (id) => document.getElementById(id);
+  const FARBEN = { Gebucht: 'var(--gebucht)', Interesse: 'var(--interesse)', Gastanfrage: 'var(--gast)', Belegt: 'var(--fremd)' };
+  const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+  const speicher = {
+    lesen() { try { return localStorage.getItem('buchungstool'); } catch (e) { return null; } },
+    setzen(wert) { try { wert ? localStorage.setItem('buchungstool', wert) : localStorage.removeItem('buchungstool'); } catch (e) { /* dann gilt die Anmeldung nur bis zum Schliessen */ } },
+  };
+  let token = speicher.lesen();
+  let daten = null;
+  let finanzen = null;
+  let reiter = 'kalender';
+  let monat = null; // erster Tag des angezeigten Monats
+  let belegungen = [];
+  // Auf dem Handy sind selten gebrauchte Bereiche zugeklappt
+  const handy = () => window.matchMedia('(max-width: 760px)').matches;
+  if (handy()) document.querySelectorAll('.klappe').forEach((d) => { d.open = false; });
+
+  /* ---------- Datum: immer als Text JJJJ-MM-TT ---------- */
+  const alsZeit = (iso) => new Date(iso + 'T00:00:00Z');
+  const alsIso = (d) => d.toISOString().slice(0, 10);
+  const plus = (iso, tage) => { const d = alsZeit(iso); d.setUTCDate(d.getUTCDate() + tage); return alsIso(d); };
+  const monatPlus = (iso, n) => { const d = alsZeit(iso); d.setUTCMonth(d.getUTCMonth() + n, 1); return alsIso(d); };
+  const anzeige = (iso, optionen) => alsZeit(iso).toLocaleDateString('de-CH', Object.assign({ timeZone: 'UTC' }, optionen));
+  const lang = (iso) => anzeige(iso, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  const kurz = (iso) => anzeige(iso, { day: '2-digit', month: '2-digit', year: 'numeric' });
+
+  /* ---------- Geld: intern ganze Cent ---------- */
+  function geld(cent, ohneRappen) {
+    const waehrung = (finanzen && finanzen.waehrung) || (daten && daten.waehrung) || 'EUR';
+    const stellen = ohneRappen ? 0 : 2;
+    try {
+      return new Intl.NumberFormat('de-DE', { style: 'currency', currency: waehrung, minimumFractionDigits: stellen, maximumFractionDigits: stellen }).format(cent / 100);
+    } catch (e) {
+      return (cent / 100).toFixed(stellen) + ' ' + waehrung;
+    }
+  }
+  const alsEingabe = (cent) => (cent === null || cent === undefined ? '' : (cent / 100).toFixed(2).replace('.', ','));
+
+  /* ---------- Server ---------- */
+  function aufruf(name, ...werte) {
+    return new Promise((ok, fehler) => {
+      google.script.run
+        .withSuccessHandler((r) => {
+          if (r.ok) return ok(r.daten);
+          if (r.abgemeldet) abmelden(r.fehler);
+          fehler(new Error(r.fehler));
+        })
+        .withFailureHandler(() => fehler(new Error('Keine Verbindung. Bitte nochmals versuchen.')))
+        [name](...werte);
+    });
+  }
+
+  function meldung(ziel, text, art) {
+    if (!text) return;
+    const p = document.createElement('p');
+    p.className = 'meldung ' + (art || '');
+    p.textContent = text;
+    ziel.append(p);
+  }
+
+  async function laden() {
+    daten = await aufruf('termineLaden', token);
+    monat = monat || daten.heute.slice(0, 8) + '01';
+    belegungen = daten.buchungen.concat(daten.fremd.map((f) => Object.assign({ status: 'Belegt' }, f)));
+    el('haus').textContent = daten.haus;
+    el('anreise').min = daten.heute;
+    const verwalter = daten.rolle === 'verwalter';
+    el('reiter').hidden = !verwalter;
+    el('preisfeld').hidden = !verwalter;
+    el('einladen').hidden = !verwalter;
+    exportJahreSetzen();
+    if (!verwalter && reiter !== 'kalender') reiterWechseln('kalender');
+    el('anmeldung').hidden = true;
+    el('app').hidden = false;
+    zeichnen();
+  }
+
+  /**
+   * Führt eine Aktion aus, zeigt das Ergebnis und lädt neu.
+   * Fehler erscheinen bei "ziel", Erfolg bei "meldeort".
+   */
+  async function aktion(ziel, knopf, fn, neuLaden = laden, meldeort = el('meldungen')) {
+    ziel.replaceChildren();
+    if (meldeort !== ziel) meldeort.replaceChildren();
+    knopf.disabled = true;
+    try {
+      const r = await fn();
+      try { await neuLaden(); } catch (e) { meldung(meldeort, 'Gespeichert, aber die Ansicht konnte nicht aktualisiert werden: ' + e.message, 'warnung'); }
+      meldung(meldeort, r.meldung);
+      meldung(meldeort, r.warnung, 'warnung');
+      meldeort.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      return true;
+    } catch (e) {
+      meldung(ziel, e.message, 'fehler');
+      return false;
+    } finally {
+      knopf.disabled = false;
+    }
+  }
+
+  /* ---------- Anmeldung ---------- */
+  function abmelden(grund) {
+    token = null;
+    speicher.setzen(null);
+    finanzen = null;
+    reiterWechseln('kalender');
+    el('app').hidden = true;
+    el('anmeldung').hidden = false;
+    el('anmeldemeldung').replaceChildren();
+    if (typeof grund === 'string') meldung(el('anmeldemeldung'), grund, 'fehler');
+    el('passwort').focus();
+  }
+
+  el('anmeldung').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const knopf = e.target.querySelector('button');
+    knopf.disabled = true;
+    el('anmeldemeldung').replaceChildren();
+    try {
+      token = (await aufruf('anmelden', el('passwort').value)).token;
+      speicher.setzen(token);
+      el('passwort').value = '';
+      await laden();
+    } catch (err) {
+      el('anmeldemeldung').replaceChildren();
+      meldung(el('anmeldemeldung'), err.message, 'fehler');
+    } finally {
+      knopf.disabled = false;
+    }
+  });
+  el('abmelden').addEventListener('click', () => abmelden());
+
+  /* ---------- Reiter ---------- */
+  function reiterWechseln(ziel) {
+    reiter = ziel;
+    document.querySelectorAll('[data-reiter]').forEach((k) => k.setAttribute('aria-pressed', String(k.dataset.reiter === ziel)));
+    el('kalenderansicht').hidden = ziel !== 'kalender';
+    el('finanzansicht').hidden = ziel !== 'finanzen';
+  }
+
+  document.querySelectorAll('[data-reiter]').forEach((k) => k.addEventListener('click', async () => {
+    reiterWechseln(k.dataset.reiter);
+    if (k.dataset.reiter === 'kalender') {
+      laden().catch((e) => meldung(el('meldungen'), e.message, 'fehler'));
+      return;
+    }
+    el('finmeldungen').replaceChildren();
+    try {
+      await finanzenNeuLaden();
+    } catch (e) {
+      meldung(el('finmeldungen'), e.message, 'fehler');
+    }
+  }));
+
+  /* ---------- Kalender ---------- */
+  const nachtVon = (tag) => belegungen.find((b) => b.anreise <= tag && tag < b.abreise);
+  const frei = (von, bis) => !belegungen.some((b) => von < b.abreise && b.anreise < bis);
+
+  function tagGewaehlt(tag) {
+    const von = el('anreise').value;
+    const bis = el('abreise').value;
+    const alsAnreise = tag >= daten.heute && !nachtVon(tag);
+    if (von && !bis && tag > von && frei(von, tag)) {
+      el('abreise').value = tag;
+      // Auf dem Handy direkt zum Formular, ohne Tastatur zu öffnen
+      if (handy()) setTimeout(() => el('formular').scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
+    } else if (alsAnreise) {
+      el('anreise').value = tag;
+      el('abreise').value = '';
+    } else {
+      const b = nachtVon(tag);
+      const karte = b && b.id && document.querySelector('[data-id="' + b.id + '"]');
+      if (karte) {
+        document.querySelectorAll('.betont').forEach((k) => k.classList.remove('betont'));
+        karte.classList.add('betont');
+        karte.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+    kalenderZeichnen();
+    const fokus = document.querySelector('[data-tag="' + tag + '"]');
+    if (fokus) fokus.focus({ preventScroll: true });
+  }
+
+  function beschreibung(b) {
+    return b ? (b.familie ? b.status + ': Familie ' + b.familie : 'Belegt') : '';
+  }
+
+  function tagZeichnen(tag) {
+    const knopf = document.createElement('button');
+    const vormittag = nachtVon(plus(tag, -1));
+    const nachmittag = nachtVon(tag);
+    const von = el('anreise').value;
+    const bis = el('abreise').value;
+    knopf.type = 'button';
+    knopf.className = 'tag';
+    knopf.dataset.tag = tag;
+    knopf.textContent = Number(tag.slice(8));
+    if (vormittag || nachmittag) {
+      const a = vormittag ? FARBEN[vormittag.status] : 'transparent';
+      const n = nachmittag ? FARBEN[nachmittag.status] : 'transparent';
+      knopf.style.background = vormittag === nachmittag ? a
+        : 'linear-gradient(135deg, ' + a + ' 48%, #fff 48%, #fff 52%, ' + n + ' 52%)';
+    }
+    const texte = [...new Set([beschreibung(vormittag), beschreibung(nachmittag)].filter(Boolean))];
+    knopf.title = texte.join(' / ');
+    knopf.setAttribute('aria-label', lang(tag) + (texte.length ? ', ' + texte.join(', ') : ', frei'));
+    knopf.disabled = tag < daten.heute && !nachmittag;
+    if (tag === daten.heute) knopf.classList.add('heute');
+    if (von && bis && tag > von && tag < bis) knopf.classList.add('wahl');
+    if (tag && (tag === von || tag === bis)) knopf.classList.add('rand');
+    knopf.addEventListener('click', () => tagGewaehlt(tag));
+    return knopf;
+  }
+
+  function monatZeichnen(start) {
+    const block = document.createElement('div');
+    block.className = 'monat';
+    const titel = document.createElement('h2');
+    titel.textContent = anzeige(start, { month: 'long', year: 'numeric' });
+    const raster = document.createElement('div');
+    raster.className = 'raster';
+    ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].forEach((w) => {
+      const d = document.createElement('div');
+      d.className = 'wtag';
+      d.textContent = w;
+      raster.append(d);
+    });
+    const ende = monatPlus(start, 1);
+    for (let tag = start; tag < ende; tag = plus(tag, 1)) {
+      const knopf = tagZeichnen(tag);
+      if (tag === start) knopf.style.gridColumnStart = (alsZeit(start).getUTCDay() + 6) % 7 + 1;
+      raster.append(knopf);
+    }
+    block.append(titel, raster);
+    return block;
+  }
+
+  function kalenderZeichnen() {
+    el('monate').replaceChildren(monatZeichnen(monat), monatZeichnen(monatPlus(monat, 1)));
+    const von = el('anreise').value;
+    const bis = el('abreise').value;
+    const naechte = von && bis ? Math.round((alsZeit(bis) - alsZeit(von)) / 86400000) : 0;
+    el('hinweis').textContent = naechte > 0 ? naechte + (naechte === 1 ? ' Nacht' : ' Nächte') + ' gewählt.'
+      : von ? 'Jetzt den Abreisetag im Kalender anklicken.'
+        : 'Anreise und danach Abreise im Kalender anklicken.';
+  }
+
+  el('zurueck').addEventListener('click', () => { monat = monatPlus(monat, -1); kalenderZeichnen(); });
+  el('vor').addEventListener('click', () => { monat = monatPlus(monat, 1); kalenderZeichnen(); });
+  el('heute').addEventListener('click', () => { monat = daten.heute.slice(0, 8) + '01'; kalenderZeichnen(); });
+  ['anreise', 'abreise'].forEach((id) => el(id).addEventListener('change', () => {
+    if (id === 'anreise' && el('anreise').value) monat = el('anreise').value.slice(0, 8) + '01';
+    kalenderZeichnen();
+  }));
+
+  /* ---------- Formular ---------- */
+  function formularAnpassen() {
+    el('speichern').textContent = el('status').value === 'Interesse' ? 'Anfrage per Mail senden' : 'Eintragen';
+  }
+  el('status').addEventListener('change', formularAnpassen);
+
+  el('formular').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const eingabe = {
+      anreise: el('anreise').value, abreise: el('abreise').value,
+      familie: el('familie').value, status: el('status').value,
+      preis: el('preis').value,
+    };
+    const ok = await aktion(el('meldungen'), el('speichern'), () => aufruf('terminAnlegen', token, eingabe));
+    if (ok) {
+      el('formular').reset();
+      formularAnpassen();
+      kalenderZeichnen();
+    }
+  });
+
+  /* ---------- Rückfrage, auf Wunsch mit Eingabefeld ---------- */
+  function nachfragen(text, ja, feld) {
+    return new Promise((fertig) => {
+      const d = el('dialog');
+      el('dialogtext').textContent = text;
+      el('dialogja').textContent = ja;
+      el('dialogfeld').hidden = !feld;
+      if (feld) {
+        el('dialoglabel').textContent = feld.label;
+        el('dialogeingabe').value = feld.wert;
+        el('dialogeingabe').inputMode = feld.art || 'decimal';
+        el('dialogeingabe').maxLength = feld.max || 40;
+      }
+      el('dialogform').onsubmit = (e) => { e.preventDefault(); fertig(feld ? el('dialogeingabe').value : true); d.close(); };
+      el('dialognein').onclick = () => { fertig(feld ? null : false); d.close(); };
+      // Escape-Taste. Ein verspätetes Ereignis der vorherigen Rückfrage wird ignoriert.
+      d.onclose = () => { if (!d.open) fertig(feld ? null : false); };
+      d.showModal();
+      if (feld) el('dialogeingabe').select();
+    });
+  }
+
+  /* ---------- Listen ---------- */
+  function terminZeichnen(b) {
+    const karte = document.createElement('div');
+    karte.className = 'termin';
+    karte.dataset.id = b.id;
+    const name = document.createElement('strong');
+    name.textContent = 'Familie ' + b.familie;
+    const zeit = document.createElement('div');
+    zeit.className = 'zeit';
+    zeit.textContent = lang(b.anreise) + ' bis ' + lang(b.abreise);
+    karte.append(name);
+    const gastanfrage = b.status === 'Gastanfrage';
+    if (gastanfrage) {
+      const marke = document.createElement('span');
+      marke.className = 'gastmarke';
+      marke.textContent = 'Gastanfrage';
+      karte.append(marke);
+    }
+    karte.append(zeit);
+    const verwalter = daten.rolle === 'verwalter';
+    if (verwalter) {
+      const preis = document.createElement('div');
+      preis.className = 'preis';
+      preis.textContent = b.preis === null ? 'Kein Preis eingetragen' : 'Preis: ' + geld(b.preis);
+      karte.append(preis);
+    }
+    if (b.gast) karte.append(gastinfoZeichnen(b.gast));
+
+    const offen = b.status === 'Interesse';
+    if (offen) {
+      const stand = document.createElement('ul');
+      stand.className = 'stand';
+      b.antworten.forEach((a) => {
+        const li = document.createElement('li');
+        li.className = a.antwort;
+        li.textContent = a.name + ': ' + ({ ja: 'zugestimmt', nein: 'abgelehnt' }[a.antwort] || 'noch offen')
+          + (a.bemerkung ? ' („' + a.bemerkung + '“)' : '');
+        stand.append(li);
+      });
+      karte.append(stand);
+    }
+
+    const aktionen = document.createElement('div');
+    aktionen.className = 'aktionen';
+    const fehler = document.createElement('div');
+    fehler.setAttribute('role', 'alert');
+    const knopf = (text, art, ausfuehren, frage) => {
+      const k = document.createElement('button');
+      k.type = 'button';
+      k.className = 'knopf ' + art;
+      k.textContent = text;
+      k.addEventListener('click', async () => {
+        const antwort = frage ? await frage() : true;
+        if (antwort === false || antwort === null) return;
+        aktion(fehler, k, () => ausfuehren(antwort));
+      });
+      aktionen.append(k);
+    };
+    const wer = 'Familie ' + b.familie + ', ' + lang(b.anreise) + ' bis ' + lang(b.abreise);
+    if (offen && b.antworten.some((a) => !a.antwort)) knopf('Erinnerung senden', '', () => aufruf('erinnerungSenden', token, b.id));
+    if (verwalter && gastanfrage) {
+      knopf('An Personen senden', 'haupt', () => aufruf('gastanfrageAnnehmen', token, b.id, 'Interesse'),
+        () => nachfragen(wer + ': als Anfrage an alle hinterlegten Personen senden? Sobald alle zugestimmt haben, ist der Termin gebucht und der Gast bekommt eine Bestätigung.', 'Senden'));
+      knopf('Direkt buchen', '', () => aufruf('gastanfrageAnnehmen', token, b.id, 'Gebucht'),
+        () => nachfragen(wer + ': direkt fest buchen? Der Gast bekommt eine Bestätigung per Mail.', 'Fest buchen'));
+      knopf('Preis ändern', '', (wert) => aufruf('preisSetzen', token, b.id, wert),
+        () => nachfragen(wer, 'Speichern', { label: 'Preis (leer lassen zum Entfernen)', wert: alsEingabe(b.preis) }));
+      knopf('Ablehnen', 'gefahr', (grund) => aufruf('gastanfrageAblehnen', token, b.id, grund),
+        () => nachfragen(wer + ': Anfrage ablehnen? Der Gast bekommt eine Absage per Mail, der Zeitraum wird wieder frei.', 'Ablehnen',
+          { label: 'Begründung für den Gast (freiwillig)', wert: '', art: 'text', max: 500 }));
+    } else if (verwalter) {
+      knopf('Preis ändern', '', (wert) => aufruf('preisSetzen', token, b.id, wert),
+        () => nachfragen(wer, 'Speichern', { label: 'Preis (leer lassen zum Entfernen)', wert: alsEingabe(b.preis) }));
+      if (offen) {
+        knopf('Trotzdem buchen', '', () => aufruf('trotzdemBuchen', token, b.id),
+          () => nachfragen(wer + ': ohne alle Zustimmungen fest buchen? Alle Beteiligten werden per Mail informiert.', 'Trotzdem buchen'));
+      }
+      knopf('Stornieren', 'gefahr', () => aufruf('stornieren', token, b.id),
+        () => nachfragen(wer + ': stornieren? Der Eintrag wird auch aus dem Google Kalender gelöscht.', 'Stornieren'));
+    }
+    if (aktionen.children.length) karte.append(aktionen);
+    karte.append(fehler);
+    return karte;
+  }
+
+  function leerText(text) {
+    const p = document.createElement('p');
+    p.className = 'leer';
+    p.textContent = text;
+    return p;
+  }
+
+  function listeZeichnen(ziel, status, leer) {
+    const termine = daten.buchungen
+      .filter((b) => status.includes(b.status) && b.abreise >= daten.heute)
+      .sort((a, b) => (a.anreise < b.anreise ? -1 : 1));
+    ziel.replaceChildren(...(termine.length ? termine.map(terminZeichnen) : [leerText(leer)]));
+  }
+
+  function zeichnen() {
+    kalenderZeichnen();
+    listeZeichnen(el('anfragen'), ['Gastanfrage', 'Interesse'], 'Zurzeit ist keine Anfrage offen.');
+    listeZeichnen(el('buchungen'), ['Gebucht'], 'Noch keine kommenden Buchungen.');
+    einladungenZeichnen();
+  }
+
+  /* ---------- Gäste ---------- */
+  function gastinfoZeichnen(g) {
+    const dl = document.createElement('dl');
+    dl.className = 'gastinfo';
+    const zeile = (titel, inhalt) => {
+      if (!inhalt) return;
+      const dt = document.createElement('dt');
+      dt.textContent = titel;
+      const dd = document.createElement('dd');
+      dd.append(inhalt);
+      dl.append(dt, dd);
+    };
+    const link = (text, adresse) => {
+      const a = document.createElement('a');
+      a.href = adresse;
+      a.textContent = text;
+      return a;
+    };
+    zeile('Gast', g.name);
+    zeile('Personen', g.personen);
+    if (g.mail) zeile('Mail', link(g.mail, 'mailto:' + g.mail));
+    if (g.telefon) zeile('Telefon', link(g.telefon, 'tel:' + g.telefon.replace(/[^0-9+]/g, '')));
+    zeile('Nachricht', g.nachricht);
+    return dl;
+  }
+
+  function einladungenZeichnen() {
+    const liste = el('einladungen');
+    if (!daten.einladungen.length) {
+      const li = document.createElement('li');
+      li.className = 'leer';
+      li.textContent = 'Keine gültigen Einladungen.';
+      liste.replaceChildren(li);
+      return;
+    }
+    liste.replaceChildren(...daten.einladungen.map((g) => {
+      const li = document.createElement('li');
+      const wer = document.createElement('div');
+      wer.className = 'wer';
+      wer.textContent = g.name || g.mail;
+      const info = document.createElement('small');
+      info.textContent = (g.name ? g.mail + ', ' : '') + 'gültig bis ' + kurz(g.bis);
+      wer.append(info);
+      const fehler = document.createElement('div');
+      fehler.setAttribute('role', 'alert');
+      fehler.style.flexBasis = '100%';
+      const k = document.createElement('button');
+      k.type = 'button';
+      k.className = 'knopf klein gefahr';
+      k.textContent = 'Sperren';
+      k.addEventListener('click', async () => {
+        const ok = await nachfragen('Link von ' + (g.name || g.mail) + ' sperren? Danach kann damit keine Anfrage mehr gestellt werden.', 'Sperren');
+        if (ok) aktion(fehler, k, () => aufruf('gastSperren', token, g.schluessel), laden, el('einlademeldungen'));
+      });
+      li.append(wer, k, fehler);
+      return li;
+    }));
+  }
+
+  el('einladeformular').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const ok = await aktion(el('einlademeldungen'), el('gsenden'),
+      () => aufruf('gastEinladen', token, { name: el('gname').value, mail: el('gmail').value }), laden, el('einlademeldungen'));
+    if (ok) el('einladeformular').reset();
+  });
+
+  /* ================================================================ */
+  /* Finanzen                                                         */
+  /* ================================================================ */
+
+  async function finanzenNeuLaden() {
+    finanzen = await aufruf('finanzenLaden', token);
+    const jahre = new Set(finanzen.posten.map((p) => p.datum.slice(0, 4)));
+    jahre.add(finanzen.heute.slice(0, 4));
+    const liste = [...jahre].sort().reverse();
+    const gewaehlt = el('jahr').value && jahre.has(el('jahr').value) ? el('jahr').value : finanzen.heute.slice(0, 4);
+    el('jahr').replaceChildren(...liste.map((j) => new Option(j, j)));
+    el('jahr').value = gewaehlt;
+    const kat = el('pkategorie').value;
+    el('pkategorie').replaceChildren(...finanzen.kategorien.map((k) => new Option(k, k)));
+    if (finanzen.kategorien.includes(kat)) el('pkategorie').value = kat;
+    if (!el('pdatum').value) el('pdatum').value = finanzen.heute;
+    finanzenZeichnen();
+  }
+
+  function jahresDaten(jahr) {
+    const posten = finanzen.posten.filter((p) => p.datum.slice(0, 4) === jahr);
+    const monate = MONATE.map((name, i) => ({ name, nr: i, ein: 0, aus: 0 }));
+    posten.forEach((p) => { monate[Number(p.datum.slice(5, 7)) - 1][p.art === 'Einnahme' ? 'ein' : 'aus'] += p.betrag; });
+    const ein = monate.reduce((s, m) => s + m.ein, 0);
+    const aus = monate.reduce((s, m) => s + m.aus, 0);
+    return { posten, monate, ein, aus };
+  }
+
+  function finanzenZeichnen() {
+    if (!finanzen) return;
+    const jahr = el('jahr').value;
+    const { posten, monate, ein, aus } = jahresDaten(jahr);
+    kennzahlenZeichnen(ein, aus, jahr);
+    diagrammZeichnen(monate);
+    tabelleZeichnen(monate, ein, aus);
+    kategorienZeichnen(posten);
+    postenZeichnen(posten, jahr);
+  }
+
+  function kennzahlenZeichnen(ein, aus, jahr) {
+    const ergebnis = ein - aus;
+    const kachel = (name, wert, zusatz, farbe) => {
+      const k = document.createElement('div');
+      k.className = 'karte kennzahl';
+      const n = document.createElement('div');
+      n.className = 'name';
+      if (farbe) { const i = document.createElement('i'); i.style.background = farbe; n.append(i); }
+      n.append(name);
+      const w = document.createElement('div');
+      w.className = 'wert';
+      w.textContent = wert;
+      const z = document.createElement('div');
+      z.className = 'zusatz';
+      z.textContent = zusatz;
+      k.append(n, w, z);
+      return k;
+    };
+    el('kennzahlen').replaceChildren(
+      kachel('Einnahmen', geld(ein), 'im Jahr ' + jahr, 'var(--einnahmen)'),
+      kachel('Ausgaben', geld(aus), 'im Jahr ' + jahr, 'var(--ausgaben)'),
+      kachel('Ergebnis', (ergebnis > 0 ? '+' : ergebnis < 0 ? '−' : '') + geld(Math.abs(ergebnis)),
+        ergebnis > 0 ? 'Überschuss' : ergebnis < 0 ? 'Fehlbetrag' : 'ausgeglichen')
+    );
+  }
+
+  /** Runde Schritte für die Y-Achse: 1, 2 oder 5 mal Zehnerpotenz. */
+  function achsenSchritte(maxCent) {
+    const max = Math.max(maxCent / 100, 1);
+    const roh = max / 4;
+    const zehner = Math.pow(10, Math.floor(Math.log10(roh)));
+    const schritt = [1, 2, 5, 10].map((f) => f * zehner).find((s) => s >= roh);
+    const werte = [];
+    for (let v = 0; v <= max + schritt * 0.001; v += schritt) werte.push(v);
+    if (werte[werte.length - 1] < max) werte.push(werte[werte.length - 1] + schritt);
+    return werte.map((v) => Math.round(v * 100));
+  }
+
+  function svgEl(name, attribute) {
+    const e = document.createElementNS('http://www.w3.org/2000/svg', name);
+    Object.keys(attribute || {}).forEach((k) => e.setAttribute(k, attribute[k]));
+    return e;
+  }
+
+  /** Säule mit 4px Rundung oben, eckig an der Grundlinie. */
+  function saeule(x, y, breite, hoehe, farbe) {
+    const r = Math.min(4, breite / 2, hoehe);
+    return svgEl('path', {
+      d: 'M' + x + ',' + (y + hoehe) + 'V' + (y + r) + 'Q' + x + ',' + y + ' ' + (x + r) + ',' + y
+        + 'H' + (x + breite - r) + 'Q' + (x + breite) + ',' + y + ' ' + (x + breite) + ',' + (y + r)
+        + 'V' + (y + hoehe) + 'Z',
+      fill: farbe,
+    });
+  }
+
+  function diagrammZeichnen(monate) {
+    const box = el('diagramm');
+    box.replaceChildren();
+    const breite = Math.max(box.clientWidth, 280);
+    const hoehe = box.clientWidth < 500 ? 200 : 260;
+    const schritte = achsenSchritte(Math.max(...monate.map((m) => Math.max(m.ein, m.aus))));
+    const oben = schritte[schritte.length - 1];
+    const achsenText = schritte.map((s) => geld(s, true));
+    const links = Math.max(...achsenText.map((t) => t.length)) * 7 + 10;
+    const rand = { links, rechts: 4, oben: 10, unten: 26 };
+    const plotB = breite - rand.links - rand.rechts;
+    const plotH = hoehe - rand.oben - rand.unten;
+    const band = plotB / 12;
+    const sb = Math.min(24, Math.max(4, (band - 10) / 2 - 1)); // Säulenbreite, höchstens 24px
+    const y = (cent) => rand.oben + plotH - (cent / oben) * plotH;
+    const svg = svgEl('svg', { viewBox: '0 0 ' + breite + ' ' + hoehe, style: 'height:' + hoehe + 'px', role: 'img', 'aria-label': 'Einnahmen und Ausgaben pro Monat, Werte in der Tabelle darunter' });
+
+    schritte.forEach((s, i) => {
+      svg.append(svgEl('line', { x1: rand.links, x2: breite - rand.rechts, y1: y(s), y2: y(s), stroke: i === 0 ? 'var(--achse)' : 'var(--gitter)', 'stroke-width': 1 }));
+      const t = svgEl('text', { x: rand.links - 8, y: y(s) + 4, 'text-anchor': 'end' });
+      t.textContent = achsenText[i];
+      svg.append(t);
+    });
+
+    const tipp = document.createElement('div');
+    tipp.className = 'tipp';
+    tipp.hidden = true;
+    const kurzname = band < 34 ? (m) => m.name[0] : (m) => m.name.slice(0, 3);
+
+    monate.forEach((m) => {
+      const mitte = rand.links + band * m.nr + band / 2;
+      if (m.ein) svg.append(saeule(mitte - 1 - sb, y(m.ein), sb, y(0) - y(m.ein), 'var(--einnahmen)'));
+      if (m.aus) svg.append(saeule(mitte + 1, y(m.aus), sb, y(0) - y(m.aus), 'var(--ausgaben)'));
+      const t = svgEl('text', { x: mitte, y: hoehe - 6, 'text-anchor': 'middle' });
+      t.textContent = kurzname(m);
+      svg.append(t);
+
+      const text = m.name + ': Einnahmen ' + geld(m.ein) + ', Ausgaben ' + geld(m.aus) + ', Ergebnis ' + geld(m.ein - m.aus);
+      const treffer = svgEl('rect', { class: 'treffer', x: rand.links + band * m.nr, y: rand.oben, width: band, height: plotH, tabindex: 0, 'aria-label': text });
+      const zeigen = () => {
+        tipp.replaceChildren();
+        const titel = document.createElement('strong');
+        titel.textContent = m.name;
+        tipp.append(titel);
+        [['Einnahmen', m.ein, 'var(--einnahmen)'], ['Ausgaben', m.aus, 'var(--ausgaben)']].forEach(([n, w, f]) => {
+          const z = document.createElement('div');
+          const i = document.createElement('i');
+          i.style.background = f;
+          z.append(i, n + ': ' + geld(w));
+          tipp.append(z);
+        });
+        const e = document.createElement('div');
+        e.textContent = 'Ergebnis: ' + geld(m.ein - m.aus);
+        tipp.append(e);
+        tipp.hidden = false;
+        const x = mitte * (box.clientWidth / breite);
+        tipp.style.top = '0px';
+        tipp.style.left = Math.min(Math.max(0, x - tipp.offsetWidth / 2), box.clientWidth - tipp.offsetWidth) + 'px';
+      };
+      const verbergen = () => { tipp.hidden = true; };
+      treffer.addEventListener('mouseenter', zeigen);
+      treffer.addEventListener('click', zeigen); // Antippen auf dem Handy
+      treffer.addEventListener('focus', zeigen);
+      treffer.addEventListener('mouseleave', verbergen);
+      treffer.addEventListener('blur', verbergen);
+      svg.append(treffer);
+    });
+    box.append(svg, tipp);
+  }
+
+  function tabelleZeichnen(monate, ein, aus) {
+    const zeile = (zellen, kopf) => {
+      const tr = document.createElement('tr');
+      zellen.forEach((z) => { const c = document.createElement(kopf ? 'th' : 'td'); c.textContent = z; tr.append(c); });
+      return tr;
+    };
+    el('monatstabelle').replaceChildren(
+      zeile(['Monat', 'Einnahmen', 'Ausgaben', 'Ergebnis'], true),
+      ...monate.map((m) => zeile([m.name, geld(m.ein), geld(m.aus), geld(m.ein - m.aus)])),
+      zeile(['Total', geld(ein), geld(aus), geld(ein - aus)], true)
+    );
+  }
+
+  function kategorienZeichnen(posten) {
+    const summen = {};
+    posten.filter((p) => p.art === 'Ausgabe').forEach((p) => { summen[p.kategorie] = (summen[p.kategorie] || 0) + p.betrag; });
+    const liste = Object.keys(summen).map((k) => ({ k, s: summen[k] })).sort((a, b) => b.s - a.s);
+    if (!liste.length) { el('kategorien').replaceChildren(leerText('In diesem Jahr gibt es noch keine Ausgaben.')); return; }
+    const max = liste[0].s;
+    const raster = document.createElement('div');
+    raster.className = 'kat';
+    liste.forEach(({ k, s }) => {
+      const name = document.createElement('div');
+      name.className = 'katname';
+      name.textContent = k;
+      const zeile = document.createElement('div');
+      zeile.className = 'balkenzeile';
+      const balken = document.createElement('div');
+      balken.className = 'balken';
+      balken.style.width = 'calc((100% - 7.5em) * ' + (s / max).toFixed(4) + ')';
+      const betrag = document.createElement('span');
+      betrag.className = 'betrag';
+      betrag.textContent = geld(s);
+      zeile.append(balken, betrag);
+      raster.append(name, zeile);
+    });
+    el('kategorien').replaceChildren(raster);
+  }
+
+  function postenZeichnen(posten, jahr) {
+    el('postentitel').textContent = 'Alle Posten ' + jahr;
+    if (!posten.length) { el('postenliste').replaceChildren(leerText('In diesem Jahr gibt es noch keine Posten.')); return; }
+    const liste = document.createElement('ul');
+    liste.className = 'posten';
+    posten.slice().sort((a, b) => (a.datum < b.datum ? 1 : a.datum > b.datum ? -1 : 0)).forEach((p) => {
+      const li = document.createElement('li');
+      const datum = document.createElement('span');
+      datum.className = 'datum';
+      datum.textContent = kurz(p.datum);
+      const beschr = document.createElement('span');
+      beschr.className = 'beschr';
+      beschr.textContent = p.text || p.kategorie;
+      const klein = document.createElement('small');
+      klein.textContent = p.art + (p.kategorie && p.text ? ' · ' + p.kategorie : '');
+      beschr.append(klein);
+      const summe = document.createElement('span');
+      summe.className = 'summe';
+      summe.textContent = (p.art === 'Einnahme' ? '+' : '−') + geld(p.betrag);
+      li.append(datum, beschr, summe);
+      if (p.ausBuchung) {
+        const marke = document.createElement('span');
+        marke.className = 'marke';
+        marke.textContent = 'aus Buchung';
+        marke.title = 'Den Betrag änderst du im Kalender über „Preis ändern“.';
+        li.append(marke);
+      } else {
+        const k = document.createElement('button');
+        k.type = 'button';
+        k.className = 'knopf gefahr klein';
+        k.textContent = 'Löschen';
+        k.setAttribute('aria-label', 'Löschen: ' + (p.text || p.kategorie) + ', ' + kurz(p.datum));
+        k.addEventListener('click', async () => {
+          const frage = p.art + ' vom ' + kurz(p.datum) + ' über ' + geld(p.betrag) + ' löschen?';
+          if (!(await nachfragen(frage, 'Löschen'))) return;
+          aktion(el('finmeldungen'), k, () => aufruf('postenLoeschen', token, p.id), finanzenNeuLaden, el('finmeldungen'));
+        });
+        li.append(k);
+      }
+      liste.append(li);
+    });
+    el('postenliste').replaceChildren(liste);
+  }
+
+  function postenformularAnpassen() {
+    const ausgabe = el('art').value === 'Ausgabe';
+    el('katfeld').hidden = !ausgabe;
+    el('ptextlabel').textContent = ausgabe ? 'Beschreibung (freiwillig)' : 'Beschreibung';
+    el('ptext').required = !ausgabe;
+  }
+  el('art').addEventListener('change', postenformularAnpassen);
+  el('jahr').addEventListener('change', finanzenZeichnen);
+
+  el('postenformular').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const eingabe = {
+      art: el('art').value, datum: el('pdatum').value, betrag: el('pbetrag').value,
+      kategorie: el('pkategorie').value, text: el('ptext').value,
+    };
+    const ok = await aktion(el('finmeldungen'), el('pspeichern'), () => aufruf('postenSpeichern', token, eingabe), finanzenNeuLaden, el('finmeldungen'));
+    if (ok) {
+      el('pbetrag').value = '';
+      el('ptext').value = '';
+      // Das Jahr des neuen Postens anzeigen
+      if (eingabe.datum.slice(0, 4) !== el('jahr').value) { el('jahr').value = eingabe.datum.slice(0, 4); finanzenZeichnen(); }
+    }
+  });
+
+  /* ================================================================ */
+  /* Export: Excel (.xlsx) und PDF, im Browser erzeugt                */
+  /* ================================================================ */
+
+  const utf8 = (text) => new TextEncoder().encode(text);
+
+  const CRC_TABELLE = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      t[n] = c >>> 0;
+    }
+    return t;
+  })();
+  function crc32(bytes) {
+    let c = 0xffffffff;
+    for (let i = 0; i < bytes.length; i++) c = CRC_TABELLE[(c ^ bytes[i]) & 255] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  }
+
+  /** ZIP ohne Kompression. dateien: [{name, daten: Uint8Array}] */
+  function zipErstellen(dateien) {
+    const teile = [];
+    const verzeichnis = [];
+    let versatz = 0;
+    const jetzt = new Date();
+    const zeit = (jetzt.getHours() << 11) | (jetzt.getMinutes() << 5) | (jetzt.getSeconds() >> 1);
+    const datum = ((jetzt.getFullYear() - 1980) << 9) | ((jetzt.getMonth() + 1) << 5) | jetzt.getDate();
+    const kopf = (laenge, schreiben) => { const b = new DataView(new ArrayBuffer(laenge)); schreiben(b); return new Uint8Array(b.buffer); };
+    dateien.forEach((d) => {
+      const name = utf8(d.name);
+      const crc = crc32(d.daten);
+      const gross = d.daten.length;
+      const lokal = kopf(30, (v) => {
+        v.setUint32(0, 0x04034b50, true); v.setUint16(4, 20, true); v.setUint16(6, 0x0800, true); v.setUint16(8, 0, true);
+        v.setUint16(10, zeit, true); v.setUint16(12, datum, true); v.setUint32(14, crc, true);
+        v.setUint32(18, gross, true); v.setUint32(22, gross, true); v.setUint16(26, name.length, true); v.setUint16(28, 0, true);
+      });
+      verzeichnis.push(kopf(46, (v) => {
+        v.setUint32(0, 0x02014b50, true); v.setUint16(4, 20, true); v.setUint16(6, 20, true); v.setUint16(8, 0x0800, true);
+        v.setUint16(10, 0, true); v.setUint16(12, zeit, true); v.setUint16(14, datum, true); v.setUint32(16, crc, true);
+        v.setUint32(20, gross, true); v.setUint32(24, gross, true); v.setUint16(28, name.length, true);
+        v.setUint32(42, versatz, true);
+      }), name);
+      teile.push(lokal, name, d.daten);
+      versatz += lokal.length + name.length + gross;
+    });
+    const groesseVz = verzeichnis.reduce((s, t) => s + t.length, 0);
+    const ende = kopf(22, (v) => {
+      v.setUint32(0, 0x06054b50, true); v.setUint16(8, dateien.length, true); v.setUint16(10, dateien.length, true);
+      v.setUint32(12, groesseVz, true); v.setUint32(16, versatz, true);
+    });
+    const alle = teile.concat(verzeichnis, [ende]);
+    const aus = new Uint8Array(alle.reduce((s, t) => s + t.length, 0));
+    let pos = 0;
+    alle.forEach((t) => { aus.set(t, pos); pos += t.length; });
+    return aus;
+  }
+
+  const xml = (text) => String(text)
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '')
+    .replace(/[&<>"]/g, (z) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[z]));
+
+  function waehrungsZeichen(code) {
+    return ({ EUR: '€', CHF: 'CHF', USD: '$', GBP: '£' })[code] || code;
+  }
+
+  /**
+   * blaetter: [{name, spalten: [{titel, typ: 'text'|'datum'|'zahl'|'geld', breite}], zeilen: [[...]], summen: [[...]]}]
+   * Beträge in Cent, Datum als JJJJ-MM-TT.
+   */
+  function xlsxErstellen(blaetter, waehrung) {
+    const zeichen = xml(waehrungsZeichen(waehrung || 'EUR'));
+    const spalte = (i) => (i >= 26 ? String.fromCharCode(64 + Math.floor(i / 26)) : '') + String.fromCharCode(65 + (i % 26));
+    const STIL = { text: 0, kopf: 1, datum: 2, geld: 3, geldFett: 4, textFett: 5, zahl: 6, zahlFett: 7 };
+    const zelle = (wert, typ, ref, fett) => {
+      if (wert === null || wert === undefined || wert === '') return '';
+      if (typ === 'datum' && /^\d{4}-\d\d-\d\d$/.test(wert)) {
+        const [j, m, t] = wert.split('-').map(Number);
+        const tage = (Date.UTC(j, m - 1, t) - Date.UTC(1899, 11, 30)) / 86400000;
+        return '<c r="' + ref + '" s="' + STIL.datum + '"><v>' + tage + '</v></c>';
+      }
+      if (typ === 'geld' && typeof wert === 'number') return '<c r="' + ref + '" s="' + (fett ? STIL.geldFett : STIL.geld) + '"><v>' + (wert / 100) + '</v></c>';
+      if (typ === 'zahl' && typeof wert === 'number') return '<c r="' + ref + '" s="' + (fett ? STIL.zahlFett : STIL.zahl) + '"><v>' + wert + '</v></c>';
+      return '<c r="' + ref + '" t="inlineStr" s="' + (fett ? STIL.textFett : STIL.text) + '"><is><t xml:space="preserve">' + xml(wert) + '</t></is></c>';
+    };
+    const blattXml = (b) => {
+      const zeilen = [];
+      zeilen.push('<row r="1">' + b.spalten.map((s, i) => '<c r="' + spalte(i) + '1" t="inlineStr" s="' + STIL.kopf + '"><is><t>' + xml(s.titel) + '</t></is></c>').join('') + '</row>');
+      const alle = b.zeilen.map((z) => [z, false]).concat((b.summen || []).map((z) => [z, true]));
+      alle.forEach(([z, fett], n) => {
+        const r = n + 2;
+        zeilen.push('<row r="' + r + '">' + z.map((w, i) => zelle(w, b.spalten[i].typ, spalte(i) + r, fett)).join('') + '</row>');
+      });
+      return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        + '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
+        + '<cols>' + b.spalten.map((s, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + (s.breite || 14) + '" customWidth="1"/>').join('') + '</cols>'
+        + '<sheetData>' + zeilen.join('') + '</sheetData></worksheet>';
+    };
+    const blattName = (n) => String(n).replace(/[\[\]:*?\/\\]/g, ' ').slice(0, 31) || 'Blatt';
+    const dateien = [
+      ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+        + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+        + '<Default Extension="xml" ContentType="application/xml"/>'
+        + '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+        + '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+        + blaetter.map((_, i) => '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')
+        + '</Types>'],
+      ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+        + '</Relationships>'],
+      ['xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'
+        + blaetter.map((b, i) => '<sheet name="' + xml(blattName(b.name)) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>').join('')
+        + '</sheets></workbook>'],
+      ['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        + blaetter.map((_, i) => '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>').join('')
+        + '<Relationship Id="rId' + (blaetter.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+        + '</Relationships>'],
+      ['xl/styles.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        + '<numFmts count="2"><numFmt numFmtId="164" formatCode="dd.mm.yyyy"/>'
+        + '<numFmt numFmtId="165" formatCode="#,##0.00 &quot;' + zeichen + '&quot;;-#,##0.00 &quot;' + zeichen + '&quot;"/></numFmts>'
+        + '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>'
+        + '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'
+        + '<fill><patternFill patternType="solid"><fgColor rgb="FFDFE7E4"/><bgColor indexed="64"/></patternFill></fill></fills>'
+        + '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
+        + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+        + '<cellXfs count="8">'
+        + '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+        + '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>'
+        + '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
+        + '<xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
+        + '<xf numFmtId="165" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/>'
+        + '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
+        + '<xf numFmtId="1" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
+        + '<xf numFmtId="1" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/>'
+        + '</cellXfs><cellStyles count="1"><cellStyle name="Standard" xfId="0" builtinId="0"/></cellStyles>'
+        + '</styleSheet>'],
+    ].concat(blaetter.map((b, i) => ['xl/worksheets/sheet' + (i + 1) + '.xml', blattXml(b)]));
+    return zipErstellen(dateien.map(([name, text]) => ({ name, daten: utf8(text) })));
+  }
+
+  /* ---------- PDF mit den Standardschriften Helvetica ---------- */
+
+  // Zeichenbreiten (Tausendstel der Schriftgrösse) für ASCII 32 bis 126
+  const BREITEN = {
+    F1: [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584],
+    F2: [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584],
+  };
+  const WINANSI = { '€': 0x80, '‚': 0x82, '„': 0x84, '…': 0x85, '‘': 0x91, '’': 0x92, '“': 0x93, '”': 0x94, '•': 0x95, '–': 0x96, '—': 0x97, '−': 0x2d, '\u202f': 0x20, '\u2009': 0x20 };
+
+  /** Text in WinAnsi-Zeichen (ein Byte je Zeichen). Unbekanntes wird zu "?". */
+  function winAnsi(text) {
+    let aus = '';
+    for (const z of String(text)) {
+      const c = z.codePointAt(0);
+      if (WINANSI[z] !== undefined) aus += String.fromCharCode(WINANSI[z]);
+      else if ((c >= 32 && c < 127) || (c >= 160 && c <= 255)) aus += z;
+      else if (c === 9 || c === 10 || c === 13) aus += ' ';
+      else aus += '?';
+    }
+    return aus;
+  }
+
+  function zeichenBreite(code, schrift) {
+    if (code >= 32 && code <= 126) return BREITEN[schrift][code - 32];
+    if (code === 0x80) return 556; // €
+    // Akzente wie der Grundbuchstabe; ß, € und Sonstiges ungefähr
+    const basis = String.fromCharCode(code).normalize('NFD')[0].charCodeAt(0);
+    if (basis >= 32 && basis <= 126) return BREITEN[schrift][basis - 32];
+    return code === 0xa0 ? 278 : code === 0x85 ? 1000 : code === 0x96 ? 556 : 611;
+  }
+
+  function textBreite(ansi, schrift, groesse) {
+    let s = 0;
+    for (let i = 0; i < ansi.length; i++) s += zeichenBreite(ansi.charCodeAt(i), schrift);
+    return (s * groesse) / 1000;
+  }
+
+  function kuerzen(ansi, schrift, groesse, max) {
+    if (textBreite(ansi, schrift, groesse) <= max) return ansi;
+    const punkte = String.fromCharCode(0x85);
+    let t = ansi;
+    while (t.length && textBreite(t + punkte, schrift, groesse) > max) t = t.slice(0, -1);
+    return t + punkte;
+  }
+
+  /**
+   * dok: {titel, untertitel, abschnitte: [
+   *   {art: 'kennzahlen', werte: [[name, wert], ...]},
+   *   {art: 'tabelle', titel, spalten: [{titel, breite, rechts}], zeilen: [[text...]], summe: [text...]}
+   * ]}
+   */
+  function pdfErstellen(dok) {
+    const B = 842, H = 595, RAND = 40, BREIT = B - 2 * RAND;
+    const seiten = [];
+    let ops = null;
+    let y = 0;
+    const zahl = (n) => Math.round(n * 100) / 100;
+    const text = (t, x, yy, schrift, groesse, farbe) => {
+      const s = winAnsi(t).replace(/[\\()]/g, (z) => '\\' + z);
+      ops.push((farbe || '0.11 0.17 0.16') + ' rg BT /' + schrift + ' ' + groesse + ' Tf ' + zahl(x) + ' ' + zahl(yy) + ' Td (' + s + ') Tj ET');
+    };
+    const rechteck = (x, yy, w, h, farbe) => ops.push(farbe + ' rg ' + zahl(x) + ' ' + zahl(yy) + ' ' + zahl(w) + ' ' + zahl(h) + ' re f');
+    const linie = (x1, yy, x2) => ops.push('0.8 0.84 0.83 RG 0.6 w ' + zahl(x1) + ' ' + zahl(yy) + ' m ' + zahl(x2) + ' ' + zahl(yy) + ' l S');
+    const neueSeite = () => {
+      ops = [];
+      seiten.push(ops);
+      y = H - RAND;
+      if (seiten.length === 1) {
+        text(dok.titel, RAND, y - 18, 'F2', 18);
+        text(dok.untertitel, RAND, y - 36, 'F1', 9.5, '0.32 0.4 0.38');
+        y -= 58;
+      } else {
+        text(dok.titel, RAND, y - 10, 'F2', 10, '0.32 0.4 0.38');
+        y -= 26;
+      }
+    };
+    const platz = (noetig) => { if (y - noetig < RAND + 20) neueSeite(); };
+    neueSeite();
+
+    dok.abschnitte.forEach((a) => {
+      if (a.art === 'kennzahlen') {
+        platz(60);
+        const w = (BREIT - 16 * (a.werte.length - 1)) / a.werte.length;
+        a.werte.forEach(([name, wert], i) => {
+          const x = RAND + i * (w + 16);
+          rechteck(x, y - 50, w, 50, '0.95 0.97 0.96');
+          text(name, x + 12, y - 18, 'F1', 9, '0.32 0.4 0.38');
+          text(wert, x + 12, y - 38, 'F2', 15);
+        });
+        y -= 68;
+        return;
+      }
+      const summe = a.spalten.reduce((s, sp) => s + sp.breite, 0);
+      const breiten = a.spalten.map((sp) => (sp.breite / summe) * BREIT);
+      const ZH = 17, GR = 9, PAD = 6;
+      const leer = (w) => w === null || w === undefined || w === '';
+      // spannen: Text darf in leere Nachbarspalten rechts davon laufen (für Summenzeilen)
+      const zeile = (werte, schrift, spannen) => {
+        let x = RAND;
+        werte.forEach((w, i) => {
+          let platzBreite = breiten[i];
+          if (spannen && !a.spalten[i].rechts) {
+            for (let j = i + 1; j < werte.length && leer(werte[j]) && !a.spalten[j].rechts; j++) platzBreite += breiten[j];
+          }
+          const t = kuerzen(winAnsi(leer(w) ? '' : w), schrift, GR, platzBreite - 2 * PAD);
+          const tx = a.spalten[i].rechts ? x + breiten[i] - PAD - textBreite(t, schrift, GR) : x + PAD;
+          // bereits umgewandelt: direkt schreiben
+          ops.push('0.11 0.17 0.16 rg BT /' + schrift + ' ' + GR + ' Tf ' + zahl(tx) + ' ' + zahl(y - ZH + 5.5) + ' Td (' + t.replace(/[\\()]/g, (z) => '\\' + z) + ') Tj ET');
+          x += breiten[i];
+        });
+        y -= ZH;
+      };
+      const kopf = () => {
+        rechteck(RAND, y - ZH, BREIT, ZH, '0.87 0.91 0.89');
+        zeile(a.spalten.map((s) => s.titel), 'F2');
+      };
+      platz(28 + ZH * 2);
+      if (a.titel) { text(a.titel, RAND, y - 14, 'F2', 12); y -= 24; }
+      kopf();
+      if (!a.zeilen.length) {
+        text('Keine Einträge.', RAND + PAD, y - ZH + 5.5, 'F1', GR, '0.32 0.4 0.38');
+        y -= ZH;
+      }
+      a.zeilen.forEach((z, n) => {
+        if (y - ZH < RAND + 20) { neueSeite(); kopf(); }
+        if (n % 2) rechteck(RAND, y - ZH, BREIT, ZH, '0.96 0.97 0.97');
+        zeile(z, 'F1');
+      });
+      if (a.summe) {
+        if (y - ZH < RAND + 20) { neueSeite(); kopf(); }
+        linie(RAND, y, RAND + BREIT);
+        zeile(a.summe, 'F2', true);
+      }
+      y -= 18;
+    });
+
+    // Seitenzahlen
+    seiten.forEach((o, i) => {
+      ops = o;
+      const t = 'Seite ' + (i + 1) + ' von ' + seiten.length;
+      text(t, B - RAND - textBreite(winAnsi(t), 'F1', 8), RAND - 16, 'F1', 8, '0.42 0.48 0.47');
+    });
+
+    // PDF zusammensetzen (ein Byte je Zeichen)
+    const objekte = [];
+    const n = seiten.length;
+    objekte[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+    objekte[2] = '<< /Type /Pages /Count ' + n + ' /Kids [' + seiten.map((_, i) => (5 + i * 2) + ' 0 R').join(' ') + '] >>';
+    objekte[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+    objekte[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+    seiten.forEach((o, i) => {
+      const inhalt = o.join('\n');
+      objekte[5 + i * 2] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + B + ' ' + H + '] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' + (6 + i * 2) + ' 0 R >>';
+      objekte[6 + i * 2] = '<< /Length ' + inhalt.length + ' >>\nstream\n' + inhalt + '\nendstream';
+    });
+    const infoNr = objekte.length;
+    objekte[infoNr] = '<< /Title (' + winAnsi(dok.titel).replace(/[\\()]/g, (z) => '\\' + z) + ') /Producer (Buchungstool) >>';
+    let pdf = '%PDF-1.4\n%\xe2\xe3\xcf\xd3\n';
+    const versatz = [];
+    for (let i = 1; i < objekte.length; i++) {
+      versatz[i] = pdf.length;
+      pdf += i + ' 0 obj\n' + objekte[i] + '\nendobj\n';
+    }
+    const xref = pdf.length;
+    pdf += 'xref\n0 ' + objekte.length + '\n0000000000 65535 f \n';
+    for (let i = 1; i < objekte.length; i++) pdf += String(versatz[i]).padStart(10, '0') + ' 00000 n \n';
+    pdf += 'trailer\n<< /Size ' + objekte.length + ' /Root 1 0 R /Info ' + infoNr + ' 0 R >>\nstartxref\n' + xref + '\n%%EOF\n';
+    const bytes = new Uint8Array(pdf.length);
+    for (let i = 0; i < pdf.length; i++) bytes[i] = pdf.charCodeAt(i) & 255;
+    return bytes;
+  }
+
+  /** Startet den Download. Als Rückfall zeigt die Meldung einen Link zum Öffnen. */
+  function herunterladen(bytes, name, typ, meldeort) {
+    const url = URL.createObjectURL(new Blob([bytes], { type: typ }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10 * 60000);
+    const p = document.createElement('p');
+    p.className = 'meldung';
+    const link = document.createElement('a');
+    link.href = url;
+    link.target = '_blank';
+    link.download = name;
+    link.textContent = 'hier klicken';
+    p.append(name + ' wird heruntergeladen. Falls nichts passiert, ', link, '.');
+    meldeort.replaceChildren(p);
+  }
+
+  const TYP_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  const TYP_PDF = 'application/pdf';
+  const dateiDatum = (iso) => iso.split('-').reverse().join('.');
+  const ohneMinus = (t) => t.replace(/−/g, '-');
+
+  function exportJahreSetzen() {
+    const jahre = new Set(daten.jahre);
+    jahre.add(daten.heute.slice(0, 4));
+    const vorher = el('ejahr').value || daten.heute.slice(0, 4);
+    el('ejahr').replaceChildren(...[...jahre].sort().reverse().map((j) => new Option(j, j)), new Option('Alle Jahre', 'alle'));
+    el('ejahr').value = [...el('ejahr').options].some((o) => o.value === vorher) ? vorher : daten.heute.slice(0, 4);
+  }
+
+  async function buchungenExportieren(format, knopf) {
+    const ziel = el('exportmeldungen');
+    ziel.replaceChildren();
+    const auswahl = {
+      jahr: el('ejahr').value,
+      status: [...document.querySelectorAll('[name=estatus]:checked')].map((k) => k.value),
+    };
+    if (!auswahl.status.length) { meldung(ziel, 'Bitte mindestens einen Status wählen.', 'fehler'); return; }
+    knopf.disabled = true;
+    let waehrungAlt;
+    try {
+      const l = await aufruf('buchungslisteLaden', token, auswahl);
+      const alleJahre = auswahl.jahr === 'alle';
+      const name = 'Buchungen_' + (alleJahre ? 'alle_Jahre' : auswahl.jahr);
+      const titel = 'Buchungen ' + l.haus;
+      const untertitel = (alleJahre ? 'Alle Jahre' : 'Jahr ' + auswahl.jahr) + ' · Status: ' + auswahl.status.join(', ')
+        + ' · ' + l.zeilen.length + (l.zeilen.length === 1 ? ' Eintrag' : ' Einträge') + ' · erstellt am ' + dateiDatum(l.heute);
+      const mitPreis = l.verwalter;
+      const gebuchtSumme = l.zeilen.filter((z) => z.status === 'Gebucht' && z.preis).reduce((s, z) => s + z.preis, 0);
+      waehrungAlt = daten.waehrung;
+      if (mitPreis) daten.waehrung = l.waehrung;
+      if (format === 'xlsx') {
+        const spalten = [
+          { titel: 'Anreise', typ: 'datum', breite: 12 }, { titel: 'Abreise', typ: 'datum', breite: 12 },
+          { titel: 'Nächte', typ: 'zahl', breite: 8 }, { titel: 'Familie', typ: 'text', breite: 26 },
+          { titel: 'Status', typ: 'text', breite: 12 }, { titel: 'Rückmeldungen', typ: 'text', breite: 40 },
+        ];
+        if (mitPreis) spalten.push({ titel: 'Preis', typ: 'geld', breite: 14 });
+        const zeilen = l.zeilen.map((z) => {
+          const r = [z.anreise, z.abreise, z.naechte, z.familie, z.status, z.rueckmeldungen];
+          if (mitPreis) r.push(z.preis);
+          return r;
+        });
+        const summen = mitPreis ? [['Summe Preise (nur Gebucht)', '', '', '', '', '', gebuchtSumme]] : [];
+        herunterladen(xlsxErstellen([{ name: 'Buchungen', spalten, zeilen, summen }], l.waehrung), name + '.xlsx', TYP_XLSX, ziel);
+      } else {
+        const spalten = [
+          { titel: 'Anreise', breite: 11 }, { titel: 'Abreise', breite: 11 }, { titel: 'Nächte', breite: 7, rechts: true },
+          { titel: 'Familie', breite: 24 }, { titel: 'Status', breite: 11 }, { titel: 'Rückmeldungen', breite: mitPreis ? 30 : 40 },
+        ];
+        if (mitPreis) spalten.push({ titel: 'Preis', breite: 12, rechts: true });
+        const zeilen = l.zeilen.map((z) => {
+          const r = [dateiDatum(z.anreise), dateiDatum(z.abreise), String(z.naechte), z.familie, z.status, z.rueckmeldungen];
+          if (mitPreis) r.push(z.preis === null ? '' : geld(z.preis));
+          return r;
+        });
+        const summe = mitPreis ? ['Summe Preise (nur Gebucht)', '', '', '', '', '', geld(gebuchtSumme)] : null;
+        herunterladen(pdfErstellen({ titel, untertitel, abschnitte: [{ art: 'tabelle', spalten, zeilen, summe }] }), name + '.pdf', TYP_PDF, ziel);
+      }
+    } catch (e) {
+      meldung(ziel, e.message, 'fehler');
+    } finally {
+      if (waehrungAlt !== undefined) daten.waehrung = waehrungAlt;
+      knopf.disabled = false;
+    }
+  }
+
+  function finanzenExportieren(format) {
+    const ziel = el('finexport');
+    ziel.replaceChildren();
+    if (!finanzen) return;
+    const jahr = el('jahr').value;
+    const { posten, monate, ein, aus } = jahresDaten(jahr);
+    const sortiert = posten.slice().sort((a, b) => (a.datum < b.datum ? -1 : a.datum > b.datum ? 1 : 0));
+    const name = 'Finanzen_' + jahr;
+    try {
+      if (format === 'xlsx') {
+        const blaetter = [
+          {
+            name: 'Posten',
+            spalten: [
+              { titel: 'Datum', typ: 'datum', breite: 12 }, { titel: 'Art', typ: 'text', breite: 11 },
+              { titel: 'Kategorie', typ: 'text', breite: 18 }, { titel: 'Beschreibung', typ: 'text', breite: 44 },
+              { titel: 'Betrag', typ: 'geld', breite: 14 },
+            ],
+            zeilen: sortiert.map((p) => [p.datum, p.art, p.kategorie, p.text, p.art === 'Ausgabe' ? -p.betrag : p.betrag]),
+            summen: [['Einnahmen', '', '', '', ein], ['Ausgaben', '', '', '', -aus], ['Ergebnis', '', '', '', ein - aus]],
+          },
+          {
+            name: 'Monate',
+            spalten: [
+              { titel: 'Monat', typ: 'text', breite: 14 }, { titel: 'Einnahmen', typ: 'geld', breite: 14 },
+              { titel: 'Ausgaben', typ: 'geld', breite: 14 }, { titel: 'Ergebnis', typ: 'geld', breite: 14 },
+            ],
+            zeilen: monate.map((m) => [m.name, m.ein, m.aus, m.ein - m.aus]),
+            summen: [['Total', ein, aus, ein - aus]],
+          },
+        ];
+        herunterladen(xlsxErstellen(blaetter, finanzen.waehrung), name + '.xlsx', TYP_XLSX, ziel);
+      } else {
+        const ergebnis = ein - aus;
+        const dok = {
+          titel: 'Finanzen ' + jahr + ' ' + daten.haus,
+          untertitel: posten.length + ' Posten · Einnahmen aus Buchungen im Monat der Anreise · erstellt am ' + dateiDatum(finanzen.heute),
+          abschnitte: [
+            { art: 'kennzahlen', werte: [['Einnahmen', geld(ein)], ['Ausgaben', geld(aus)], ['Ergebnis', (ergebnis < 0 ? '-' : ergebnis > 0 ? '+' : '') + geld(Math.abs(ergebnis))]] },
+            {
+              art: 'tabelle', titel: 'Pro Monat',
+              spalten: [{ titel: 'Monat', breite: 16 }, { titel: 'Einnahmen', breite: 12, rechts: true }, { titel: 'Ausgaben', breite: 12, rechts: true }, { titel: 'Ergebnis', breite: 12, rechts: true }],
+              zeilen: monate.map((m) => [m.name, geld(m.ein), geld(m.aus), ohneMinus(geld(m.ein - m.aus))]),
+              summe: ['Total', geld(ein), geld(aus), ohneMinus(geld(ergebnis))],
+            },
+            {
+              art: 'tabelle', titel: 'Alle Posten',
+              spalten: [{ titel: 'Datum', breite: 10 }, { titel: 'Art', breite: 9 }, { titel: 'Kategorie', breite: 14 }, { titel: 'Beschreibung', breite: 40 }, { titel: 'Betrag', breite: 12, rechts: true }],
+              zeilen: sortiert.map((p) => [dateiDatum(p.datum), p.art, p.kategorie, p.text, (p.art === 'Ausgabe' ? '-' : '+') + geld(p.betrag)]),
+            },
+          ],
+        };
+        herunterladen(pdfErstellen(dok), name + '.pdf', TYP_PDF, ziel);
+      }
+    } catch (e) {
+      meldung(ziel, 'Export fehlgeschlagen: ' + e.message, 'fehler');
+    }
+  }
+
+  el('exExcel').addEventListener('click', (e) => buchungenExportieren('xlsx', e.currentTarget));
+  el('exPdf').addEventListener('click', (e) => buchungenExportieren('pdf', e.currentTarget));
+  el('finExcel').addEventListener('click', () => finanzenExportieren('xlsx'));
+  el('finPdf').addEventListener('click', () => finanzenExportieren('pdf'));
+
+  let groesse = 0;
+  window.addEventListener('resize', () => {
+    clearTimeout(groesse);
+    groesse = setTimeout(() => { if (reiter === 'finanzen') finanzenZeichnen(); }, 150);
+  });
+
+  /* ---------- Start ---------- */
+  postenformularAnpassen();
+  if (token) {
+    laden().catch((e) => { if (token) abmelden(e.message); });
+  } else {
+    abmelden();
+  }
+</script>
+</body>
+</html>
